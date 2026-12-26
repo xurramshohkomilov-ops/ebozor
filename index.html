@@ -518,32 +518,8 @@ function compress(file){
   reader.onerror=()=>resolve("");reader.readAsDataURL(file);
  });
 }
-async function publishProduct(){
- let price=Number(document.getElementById("productPrice").value);
- let region=document.getElementById("addRegion").value,city=document.getElementById("addCity").value;
- let phone=document.getElementById("productPhone").value.trim();
- let description=document.getElementById("productDescription").value.trim();
- let i=Number(document.getElementById("addCategory").value),j=Number(document.getElementById("addSubcategory").value);
- let specs=collectSpecs();
- if(!price||price<0||!region||!city||!phone){toast(tr("required"));return}
- let files=[...document.getElementById("productPhotos").files].filter(f=>f.type.startsWith("image/")).slice(0,5);
- let photos=[];
- for(let f of files){let data=await compress(f);if(data)photos.push(data)}
- let p={
- id:"eb"+Date.now()+Math.random().toString(16).slice(2,7),
- name:autoTitle(i,j,specs),price,region,city,phone,description,
- condition:document.getElementById("productCondition").value,
- category:i,subcategory:j,specs,photos,created:Date.now(),views:0,
- owner:profile.phone||phone,status:"active"
- };
- items.unshift(p);
- try{save("ebozor-items",items)}catch(e){toast(lang==="uz"?"Xotira to‘ldi. Rasmlar sonini kamaytiring.":"Недостаточно памяти. Уменьшите количество фотографий.");return}
- document.getElementById("productPrice").value="";
- document.getElementById("productPhone").value="";
- document.getElementById("productDescription").value="";
- document.getElementById("productPhotos").value="";
- toast(tr("published"));renderHome();openCategory(i);
-}
+
+
 
 let savingProduct = false;
 
@@ -791,28 +767,35 @@ function renderEverything(){
 }
 function init(){
  let savedLang=localStorage.getItem("ebozor-language");
- if(savedLang==="ru"||savedLang==="uz")lang=savedLang;
- let tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand()}
- applyLanguage();renderQuick();renderCategories();initLocations();updateSubcategories();
- renderHome();renderAllListings();renderFavorites();
- if(profile.first||profile.phone)renderProfile();
- document.getElementById("publishButton").addEventListener("click",()=>{
-  if(editingId){
-   let p=items.find(x=>x.id===editingId);if(!p)return;
-   let price=Number(document.getElementById("productPrice").value);
-   let region=document.getElementById("addRegion").value,city=document.getElementById("addCity").value;
-   let phone=document.getElementById("productPhone").value.trim();
-   if(!price||!region||!city||!phone){toast(tr("required"));return}
-   let i=Number(document.getElementById("addCategory").value),j=Number(document.getElementById("addSubcategory").value),specs=collectSpecs();
-   p.name=autoTitle(i,j,specs);p.price=price;p.region=region;p.city=city;p.phone=phone;
-   p.description=document.getElementById("productDescription").value.trim();
-   p.condition=document.getElementById("productCondition").value;p.category=i;p.subcategory=j;p.specs=specs;
-   save("ebozor-items",items);editingId=null;
-   document.getElementById("publishButton").textContent=tr("publish");
-   toast(tr("editSaved"));renderProfile();renderHome();showPage("profilePage");
-  }
- });
+
+ if(savedLang==="ru"||savedLang==="uz"){
+  lang=savedLang;
+ }
+
+ if(!Array.isArray(items)) items=[];
+ if(!Array.isArray(favorites)) favorites=[];
+
+ let tg=window.Telegram?.WebApp;
+ if(tg){
+  tg.ready();
+  tg.expand();
+ }
+
+ applyLanguage();
+ renderQuick();
+ renderCategories();
+ initLocations();
+ updateSubcategories();
+
+ renderHome();
+ renderAllListings();
+ renderFavorites();
+
+ if(profile.first||profile.phone){
+  renderProfile();
+ }
 }
+init();
 </script>
 </body>
 </html>
