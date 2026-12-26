@@ -544,21 +544,122 @@ async function publishProduct(){
  document.getElementById("productPhotos").value="";
  toast(tr("published"));renderHome();openCategory(i);
 }
-function productCard(p,owner=false){
- let image=p.photos&&p.photos[0]?p.photos[0]:"";
- let title=p.name||"";
- let isFav=favorites.includes(p.id);
- return `<article class="product">
- ${image?`<img class="product-photo" src="${image}" alt="" onclick="openDetail('${p.id}')">`:`<div class="product-photo" style="display:grid;place-items:center;font-size:40px" onclick="openDetail('${p.id}')">🛍️</div>`}
- <button class="heart" onclick="toggleFavorite('${p.id}')">${isFav?"♥":"♡"}</button>
- <div class="product-info">
- <div class="product-price">${Number(p.price).toLocaleString("ru-RU")} so‘m</div>
- <div class="product-name" onclick="openDetail('${p.id}')">${esc(title)}</div>
- <div class="product-meta">📍 ${esc(p.city)}, ${esc(lang==="uz"?(R.find(r=>r[0]===p.region)?.[0]||p.region):(R.find(r=>r[0]===p.region)?.[1]||p.region))}</div>
- <div class="product-meta">${new Date(p.created).toLocaleDateString(lang==="uz"?"uz-UZ":"ru-RU")} · ${p.views||0} ${tr("viewsLabel").toLowerCase()}</div>
- ${owner?`<div class="product-buttons"><button class="mini-btn" onclick="editProduct('${p.id}')">✏️ ${tr("edit")}</button><button class="mini-btn" onclick="toggleStatus('${p.id}')">${p.status==="hidden"?tr("activate"):tr("hide")}</button></div><div class="product-buttons"><button class="mini-btn" onclick="markSold('${p.id}')">${tr("markSold")}</button><button class="mini-btn" onclick="deleteProduct('${p.id}')">🗑 ${tr("delete")}</button></div>`:""}
- </div></article>`;
+
+let savingProduct = false;
+
+async function publishProduct(){
+ if(savingProduct) return;
+ savingProduct = true;
+
+ const btn = document.getElementById("publishButton");
+ btn.disabled = true;
+
+ try {
+  const price = Number(document.getElementById("productPrice").value);
+  const region = document.getElementById("addRegion").value;
+  const city = document.getElementById("addCity").value;
+  const phone = document.getElementById("productPhone").value.trim();
+  const description = document.getElementById("productDescription").value.trim();
+
+  const i = Number(document.getElementById("addCategory").value);
+  const j = Number(document.getElementById("addSubcategory").value);
+  const specs = collectSpecs();
+
+  if(!price || price < 0 || !region || !city || !phone){
+   toast(tr("required"));
+   return;
+  }
+
+  const oldIndex = editingId
+   ? items.findIndex(x => String(x.id) === String(editingId))
+   : -1;
+
+  if(editingId && oldIndex === -1){
+   toast("Объявление не найдено. Обновите страницу.");
+   return;
+  }
+
+  const oldProduct = oldIndex >= 0 ? items[oldIndex] : null;
+
+  const files = [
+   ...document.getElementById("productPhotos").files
+  ].filter(f => f.type.startsWith("image/")).slice(0,5);
+
+  // Eski rasmlar saqlanadi, yangi rasmlar tanlansa almashtiriladi.
+  let photos = oldProduct
+   ? [...(oldProduct.photos || [])]
+   : [];
+
+  if(files.length){
+   photos = [];
+   for(const file of files){
+    const data = await compress(file);
+    if(data) photos.push(data);
+   }
+  }
+
+  const product = {
+   ...(oldProduct || {}),
+   id: oldProduct ? oldProduct.id :
+    "eb" + Date.now() + Math.random().toString(16).slice(2,7),
+
+   name: autoTitle(i,j,specs),
+   price,
+   region,
+   city,
+   phone,
+   description,
+   condition: document.getElementById("productCondition").value,
+   category: i,
+   subcategory: j,
+   specs,
+   photos,
+
+   created: oldProduct ? oldProduct.created : Date.now(),
+   views: oldProduct ? (oldProduct.views || 0) : 0,
+   owner: oldProduct ? oldProduct.owner : (profile.phone || phone),
+   status: oldProduct ? oldProduct.status : "active"
+  };
+
+  // Muhim: tahrirlashda yangi e'lon qo'shilmaydi.
+  const nextItems = [...items];
+
+  if(oldProduct){
+   nextItems[oldIndex] = product;
+  }else{
+   nextItems.unshift(product);
+  }
+
+  // Avval saqlaymiz, keyin asosiy massivni yangilaymiz.
+  save("ebozor-items", nextItems);
+  items = nextItems;
+
+  editingId = null;
+
+  document.getElementById("productPrice").value = "";
+  document.getElementById("productPhone").value = "";
+  document.getElementById("productDescription").value = "";
+  document.getElementById("productPhotos").value = "";
+
+  btn.textContent = tr("publish");
+
+  renderHome();
+  renderAllListings();
+  renderProfile();
+
+  toast(oldProduct ? tr("editSaved") : tr("published"));
+
+  showPage("profilePage");
+
+ }catch(error){
+  console.error("Ebozor save error:", error);
+  toast("Saqlashda xatolik. Qayta urinib ko‘ring.");
+ }finally{
+  savingProduct = false;
+  btn.disabled = false;
+ }
 }
+
 function renderAllListings(){
  let q=(document.getElementById("searchInput").value||"").trim().toLowerCase();
  let reg=document.getElementById("regionFilter").value,city=document.getElementById("cityFilter").value;
